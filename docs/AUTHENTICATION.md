@@ -39,6 +39,11 @@ Twake Mail calls the JMAP server directly with the SSO access token (D8), which 
 Twake Contacts calls the calendar side service directly with the SSO access token (D8), which must
 carry the `openpaas` audience. Its credential is `twakeContactsOAuth2Api`. Not tested on dev yet.
 
+Its trigger, **Twake Contacts Trigger**, also sends the token to the Twake webhook gateway, on the
+same terms as the Twake Project Trigger. Tested on the devbox on 2026-12-03 with the same preset SSO
+client as Twake Calendar: publishing the workflow subscribes, a contact created starts it, and the
+node reads the contact with the same token.
+
 ## Twake Chat
 
 Twake Chat calls the Matrix homeserver with a Matrix access token obtained from Synapse's JWT login
@@ -87,9 +92,9 @@ so the user only clicks **Connect**.
    database, so they survive restarts and reach every worker.
 2. `POST` to that endpoint, with the token, a JSON object with one entry per credential type, such as
    `twakeDriveOAuth2Api`: `clientId`, `clientSecret` and `ssoUrl`, plus `apiUrl` for Calendar,
-   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar and Project (the Twake
-   webhook gateway, which their triggers need). Never an entry for the parent `oAuth2Api`, which would
-   apply to every OAuth2 credential of the instance.
+   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar, Contacts and
+   Project (the Twake webhook gateway, which their triggers need). Never an entry for the parent
+   `oAuth2Api`, which would apply to every OAuth2 credential of the instance.
 
 An overwrite only fills empty fields, so existing credentials keep their values. Tested on dev on
 2026-11-10 with n8n 2.46.6: Calendar and Drive connected and ran with only **Connect**. The

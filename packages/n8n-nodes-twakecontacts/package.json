@@ -36,7 +36,8 @@
 			"dist/credentials/TwakeContactsOAuth2Api.credentials.js"
 		],
 		"nodes": [
-			"dist/nodes/TwakeContacts/TwakeContactsNode.node.js"
+			"dist/nodes/TwakeContacts/TwakeContactsNode.node.js",
+			"dist/nodes/TwakeContactsNodeTrigger/TwakeContactsNodeTrigger.node.js"
 		]
 	},
 	"peerDependencies": {
