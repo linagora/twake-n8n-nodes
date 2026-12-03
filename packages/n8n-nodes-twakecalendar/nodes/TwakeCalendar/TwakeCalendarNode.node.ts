@@ -14,6 +14,7 @@ import {
 } from 'n8n-workflow';
 
 import {
+	calendarOptions,
 	calendarPath,
 	createEvent,
 	createVideoConference,
@@ -297,17 +298,7 @@ export class TwakeCalendarNode implements INodeType {
 	methods = {
 		loadOptions: {
 			async getCalendars(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-				const call = await caller(this);
-				const user = await getUser(call);
-				return (await listCalendars(call, user.id)).flatMap((calendar) => {
-					const href = (calendar._links as { self?: { href?: string } } | undefined)?.self?.href;
-					if (!href) return [];
-					const value = href.replace(/\.json$/, '');
-					// The service names the main calendar of a user `#default`.
-					const name =
-						calendar['dav:name'] === '#default' ? 'Default Calendar' : calendar['dav:name'];
-					return [{ name: String(name || value), value }];
-				});
+				return await calendarOptions(await caller(this));
 			},
 		},
 	};

@@ -18,6 +18,17 @@ exchange, so the id_token must carry it. Tested on the devbox on 2026-11-23 with
 client, its id_token forced to carry `uuid` and `workplaceFqdn`: publishing the workflow subscribes,
 a file uploaded to the drive starts it, and the node reads the file with the stack token.
 
+## Twake Calendar
+
+Twake Calendar calls the calendar side service directly with the SSO access token (D8), which must
+carry the `openpaas` audience. Its credential is `twakeCalendarOAuth2Api`.
+
+Its trigger, **Twake Calendar Trigger**, also sends the token to the Twake webhook gateway, on the
+same terms as the Twake Project Trigger: the token must carry the audience of the gateway as well.
+Tested on the devbox on 2026-12-03 with a preset SSO client whose additional audiences are
+`twaketasks twake-webhook-gateway openpaas james`: publishing the workflow subscribes, an event
+created starts it, and the node reads the event with the same token.
+
 ## Twake Mail
 
 Twake Mail calls the JMAP server directly with the SSO access token (D8), which must carry the
@@ -76,9 +87,9 @@ so the user only clicks **Connect**.
    database, so they survive restarts and reach every worker.
 2. `POST` to that endpoint, with the token, a JSON object with one entry per credential type, such as
    `twakeDriveOAuth2Api`: `clientId`, `clientSecret` and `ssoUrl`, plus `apiUrl` for Calendar,
-   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Project (the Twake webhook
-   gateway, which the Twake Project Trigger needs). Never an entry for the parent `oAuth2Api`, which
-   would apply to every OAuth2 credential of the instance.
+   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar and Project (the Twake
+   webhook gateway, which their triggers need). Never an entry for the parent `oAuth2Api`, which would
+   apply to every OAuth2 credential of the instance.
 
 An overwrite only fills empty fields, so existing credentials keep their values. Tested on dev on
 2026-11-10 with n8n 2.46.6: Calendar and Drive connected and ran with only **Connect**. The

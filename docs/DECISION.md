@@ -179,3 +179,17 @@ be taken back.
 
 What the backend calls itself does not change, such as the `twaketasks` audience of the token. Inside
 the node, the resources are still Project and Task.
+
+## D21. A trigger reads the object at the `subject` of its event when the app gives no id (proposed, 2026-12-03; adds to D18)
+
+Twake Calendar, Twake Contacts and Twake Mail publish their activity with the object named by
+`subject`, a path such as `calendars/<home>/<calendar>/<uid>.ics`, and no id in `data.object`. The
+gateway forwards `subject` as the app wrote it. The trigger of such an app reads the object at that
+path with the user's token, as D18 says for ids, so the app's permissions still decide what it sees.
+
+The path comes from outside n8n and ends up in a URL: the node only follows a path of the shape its
+app documents, and outputs a null object for any other.
+
+These apps name people by email, which the gateway turns into the uuid of the people it knows. An
+event may so come without `twakeactorid`: a filter on who made the change counts it as made by
+someone else.
