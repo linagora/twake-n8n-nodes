@@ -1,6 +1,7 @@
 # @linagora/n8n-nodes-twakemail
 
-n8n community node to read and send the emails of a [Twake Workplace](https://twake.app/) user.
+n8n community node to read and send the emails of a [Twake Workplace](https://twake.app/) user,
+and to start a workflow when an email is received.
 
 ## Operations
 
@@ -33,6 +34,31 @@ n8n community node to read and send the emails of a [Twake Workplace](https://tw
 - **Thread > Get**: the emails of a thread, from the `threadId` of any of them.
 - **Session > Get**: the JMAP session of the connected user: account IDs, capabilities and API URLs.
 
+## Trigger
+
+The **Twake Mail Trigger** node starts a workflow on this event:
+
+- **Email Received**: an email is delivered to one of your mailboxes, the Inbox or the one a filter
+  moves it to. An email delivered to Spam or Trash starts nothing, nor does one of a team mailbox,
+  nor one you move or save yourself.
+
+**Watch** narrows it to one mailbox.
+
+It does not poll the mail server. When the workflow is published, or listens for a test event, the
+node subscribes its webhook URL at the Twake webhook gateway (ADR 075); when the workflow is
+unpublished, it deletes the subscription. When n8n publishes the workflow again, a subscription for
+another URL, such as after n8n moved, or for other events is replaced. Each call is signed, and the
+node refuses one whose signature is wrong or older than five minutes.
+
+The gateway sends where the email is only. Each item holds the event of the gateway: `id`, `type`,
+`time`, `subject` (`mailboxes/<mailbox ID>/<email ID>`) and `twakeactorid` (your uuid), plus
+`mailboxId` and `emailId`, which the **Twake Mail** node finds the email by. With **Include Email**
+on, the default, the node reads the email with your token and outputs it as `email`, with its text
+and HTML bodies as **Email > Get** does, or `null` when it is not in your account anymore.
+
+The gateway delivers at least once, in no set order: deduplicate on `id` where it matters. An n8n
+unreachable for more than 24 hours loses the events of that time.
+
 ## Usage
 
 Set up the credential and add the node. Search and Thread > Get output one item per email, Label >
@@ -56,5 +82,9 @@ access token goes straight to the JMAP server, without exchange.
    access token must be accepted by the JMAP server.
 2. In the credential, fill in the JMAP URL, the SSO URL, the client ID and secret, and click
    **Connect**.
+
+The trigger also needs the **Webhook Gateway URL** of the credential, and an access token that the
+gateway accepts: the SSO adds the gateway to the audiences of the n8n client, and the gateway
+allows the webhook URLs of this n8n.
 
 To cut access, revoke the login at the SSO.

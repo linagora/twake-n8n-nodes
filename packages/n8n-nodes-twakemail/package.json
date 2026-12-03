@@ -36,7 +36,8 @@
 			"dist/credentials/TwakeMailOAuth2Api.credentials.js"
 		],
 		"nodes": [
-			"dist/nodes/TwakeMail/TwakeMailNode.node.js"
+			"dist/nodes/TwakeMail/TwakeMailNode.node.js",
+			"dist/nodes/TwakeMailNodeTrigger/TwakeMailNodeTrigger.node.js"
 		]
 	},
 	"peerDependencies": {

@@ -34,6 +34,11 @@ created starts it, and the node reads the event with the same token.
 Twake Mail calls the JMAP server directly with the SSO access token (D8), which must carry the
 `james` audience. Its credential is `twakeMailOAuth2Api`. Tested on dev on 2026-11-12: the token is accepted.
 
+Its trigger, **Twake Mail Trigger**, also sends the token to the Twake webhook gateway, on the same
+terms as the Twake Project Trigger. Tested on the devbox on 2026-12-03 with the same preset SSO
+client as Twake Calendar: publishing the workflow subscribes, an email received starts it, and the
+node reads the email with the same token.
+
 ## Twake Contacts
 
 Twake Contacts calls the calendar side service directly with the SSO access token (D8), which must
@@ -92,8 +97,8 @@ so the user only clicks **Connect**.
    database, so they survive restarts and reach every worker.
 2. `POST` to that endpoint, with the token, a JSON object with one entry per credential type, such as
    `twakeDriveOAuth2Api`: `clientId`, `clientSecret` and `ssoUrl`, plus `apiUrl` for Calendar,
-   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar, Contacts and
-   Project (the Twake webhook gateway, which their triggers need). Never an entry for the parent
+   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar, Contacts, Mail
+   and Project (the Twake webhook gateway, which their triggers need). Never an entry for the parent
    `oAuth2Api`, which would apply to every OAuth2 credential of the instance.
 
 An overwrite only fills empty fields, so existing credentials keep their values. Tested on dev on
