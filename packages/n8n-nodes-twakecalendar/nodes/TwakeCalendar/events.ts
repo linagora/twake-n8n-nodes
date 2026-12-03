@@ -54,6 +54,21 @@ export async function listCalendars(call: Request, userId: string): Promise<IDat
 	return list._embedded?.['dav:calendar'] ?? [];
 }
 
+/** The calendars of the user as the options of a Calendar parameter, by their DAV path. */
+export async function calendarOptions(
+	call: Request,
+): Promise<Array<{ name: string; value: string }>> {
+	const user = await getUser(call);
+	return (await listCalendars(call, user.id)).flatMap((calendar) => {
+		const href = (calendar._links as { self?: { href?: string } } | undefined)?.self?.href;
+		if (!href) return [];
+		const value = href.replace(/\.json$/, '');
+		// The service names the main calendar of a user `#default`.
+		const name = calendar['dav:name'] === '#default' ? 'Default Calendar' : calendar['dav:name'];
+		return [{ name: String(name || value), value }];
+	});
+}
+
 /** The DAV path of a calendar, from its `/calendars/…` link or the ID of one of the user's. */
 export function calendarPath(calendar: string, userId: string): string {
 	const path = calendar.trim().replace(/\.json$/, '');
@@ -154,6 +169,41 @@ const emails = (list?: string) =>
 		.split(',')
 		.map((email) => email.trim())
 		.filter(Boolean);
+
+/**
+ * An event read from the calendar service, as Create and Update output it in `event`, with the
+ * fields of its main event named as those of Create in `fields`. Dates are in UTC, a whole day is a
+ * `YYYY-MM-DD` date, and the `end` of a whole-day event is the day after its last day, as stored.
+ */
+export function describeEvent(jcal: unknown, timeZone: string): IDataObject {
+	const event = dropUtcSuffixOfZonedTimes(jcal as Component);
+	const vevents = event[2].filter(([name]) => name === 'vevent');
+	const [, props] = vevents.find(
+		([, veventProps]) => !veventProps.some(([name]) => name === 'recurrence-id'),
+	) ??
+		vevents[0] ?? ['vevent', []];
+	const find = (name: string) => props.find((prop) => prop[0] === name);
+	const text = (name: string) => {
+		const value = find(name)?.[3];
+		return typeof value === 'string' ? value : null;
+	};
+	const organizer = find('organizer');
+	const people = props.filter((prop) => prop[0] === 'attendee');
+	return {
+		event,
+		fields: {
+			title: text('summary'),
+			start: readDate(find('dtstart'), timeZone) ?? null,
+			end: readDate(find('dtend'), timeZone) ?? null,
+			allDay: find('dtstart')?.[2] === 'date',
+			description: text('description'),
+			location: text('location'),
+			organizer: organizer ? address(organizer) : null,
+			attendees: people.filter((prop) => !isRoom(prop)).map(address),
+			rooms: people.filter(isRoom).map(address),
+		},
+	};
+}
 
 /** Writes the fields that are set into a VEVENT. A list of attendees or rooms replaces the previous one. */
 export function applyFields(
@@ -374,7 +424,10 @@ export async function getFreeBusy(
 		headers: { Accept: 'application/json' },
 		body: { start: utc(from), end: utc(to), timezone: timeZone, users: users.map((u) => u.userId) },
 	})) as {
-		users?: Array<{ id: string; calendars?: Array<{ busy?: Array<{ start: string; end: string }> }> }>;
+		users?: Array<{
+			id: string;
+			calendars?: Array<{ busy?: Array<{ start: string; end: string }> }>;
+		}>;
 	};
 
 	return users.map(({ email, userId }) => {

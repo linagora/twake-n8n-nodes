@@ -220,6 +220,28 @@ export async function getEmail(call: Request, account: Account, emailId: string)
 	});
 }
 
+/** An email with its bodies, or null when the account has no email with this ID. */
+export async function findEmail(
+	call: Request,
+	account: Account,
+	emailId: string,
+): Promise<IDataObject | null> {
+	const { g } = await jmap(call, account, [
+		[
+			'Email/get',
+			{
+				accountId: account.accountId,
+				ids: [emailId],
+				properties: FULL_EMAIL_PROPERTIES,
+				fetchTextBodyValues: true,
+				fetchHTMLBodyValues: true,
+			},
+			'g',
+		],
+	]);
+	return list(g)[0] ?? null;
+}
+
 /** The emails of a thread, without their bodies, oldest first as JMAP sorts them. */
 export async function getThread(
 	call: Request,

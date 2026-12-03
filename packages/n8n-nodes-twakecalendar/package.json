@@ -36,7 +36,8 @@
 			"dist/credentials/TwakeCalendarOAuth2Api.credentials.js"
 		],
 		"nodes": [
-			"dist/nodes/TwakeCalendar/TwakeCalendarNode.node.js"
+			"dist/nodes/TwakeCalendar/TwakeCalendarNode.node.js",
+			"dist/nodes/TwakeCalendarNodeTrigger/TwakeCalendarNodeTrigger.node.js"
 		]
 	},
 	"peerDependencies": {
