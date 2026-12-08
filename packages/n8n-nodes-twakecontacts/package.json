@@ -1,6 +1,6 @@
 {
 	"name": "@linagora/n8n-nodes-twakecontacts",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "n8n community node to interact with Twake Contacts",
 	"license": "MIT",
 	"homepage": "https://github.com/linagora/twake-n8n-nodes/tree/main/packages/n8n-nodes-twakecontacts#readme",
