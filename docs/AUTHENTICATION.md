@@ -1,6 +1,6 @@
 # Authentication
 
-Current state of authentication in this repository, as of 2026-11-12. The choices behind it are in [DECISION.md](DECISION.md).
+Current state of authentication in this repository, as of 2026-12-09. The choices behind it are in [DECISION.md](DECISION.md).
 
 Measurements come from the dev environment on 2026-11-09, with n8n 2.46.6. Client secrets and tokens
 never go in this file.
@@ -29,6 +29,11 @@ Tested on the devbox on 2026-12-03 with a preset SSO client whose additional aud
 `twaketasks twake-webhook-gateway openpaas james`: publishing the workflow subscribes, an event
 created starts it, and the node reads the event with the same token.
 
+The events of Calendar, Contacts and Mail name people by email, so the gateway, 0.2.0 or later, must
+also find the person's `email` in userinfo. Tested on dev on 2026-12-09 with the preset `n8n` client
+and the gateway 0.2.0: listening for a test event subscribes, an event created starts it, and the
+node reads the event with the same token.
+
 ## Twake Mail
 
 Twake Mail calls the JMAP server directly with the SSO access token (D8), which must carry the
@@ -37,17 +42,21 @@ Twake Mail calls the JMAP server directly with the SSO access token (D8), which 
 Its trigger, **Twake Mail Trigger**, also sends the token to the Twake webhook gateway, on the same
 terms as the Twake Project Trigger. Tested on the devbox on 2026-12-03 with the same preset SSO
 client as Twake Calendar: publishing the workflow subscribes, an email received starts it, and the
-node reads the email with the same token.
+node reads the email with the same token. Tested on dev on 2026-12-09 on the same terms as the Twake
+Calendar Trigger, with the same result.
 
 ## Twake Contacts
 
 Twake Contacts calls the calendar side service directly with the SSO access token (D8), which must
-carry the `openpaas` audience. Its credential is `twakeContactsOAuth2Api`. Not tested on dev yet.
+carry the `openpaas` audience. Its credential is `twakeContactsOAuth2Api`. Tested on dev on
+2026-12-09 with the preset `n8n` client: the credential connected with only **Connect**, and the
+token is accepted.
 
 Its trigger, **Twake Contacts Trigger**, also sends the token to the Twake webhook gateway, on the
 same terms as the Twake Project Trigger. Tested on the devbox on 2026-12-03 with the same preset SSO
 client as Twake Calendar: publishing the workflow subscribes, a contact created starts it, and the
-node reads the contact with the same token.
+node reads the contact with the same token. Tested on dev on 2026-12-09 on the same terms as the
+Twake Calendar Trigger, with the same result.
 
 ## Twake Chat
 
