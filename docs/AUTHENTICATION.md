@@ -1,6 +1,6 @@
 # Authentication
 
-Current state of authentication in this repository, as of 2026-12-09. The choices behind it are in [DECISION.md](DECISION.md).
+Current state of authentication in this repository, as of 2026-12-10. The choices behind it are in [DECISION.md](DECISION.md).
 
 Measurements come from the dev environment on 2026-11-09, with n8n 2.46.6. Client secrets and tokens
 never go in this file.
@@ -69,10 +69,16 @@ change, Synapse answered `Invalid claim 'aud'`.
 Its trigger, **Twake Chat Trigger**, cannot send the Matrix token to the Twake webhook gateway: like
 the Twake Drive Trigger, it refreshes an SSO access token with the refresh token of the credential,
 caches it while it lasts, and sends that one, which must carry the audience of the gateway. It reads
-a message with the Matrix token. Not tested against a homeserver yet: Twake Chat publishes its events
-from twake-chat-side-service, once
-[linagora/twake-chat-side-service#18](https://github.com/linagora/twake-chat-side-service/pull/18)
-is deployed.
+a message with the Matrix token. Tested on dev on 2026-12-10 with the preset `n8n` client, the gateway
+0.2.0 and twake-chat-side-service after
+[linagora/twake-chat-side-service#18](https://github.com/linagora/twake-chat-side-service/pull/18):
+listening for a test event subscribes, a direct message sent by the person starts it, and the node
+reads the message. A mention and a message received from someone else are not tested yet.
+
+The events of Twake Chat name people by the uuid and the organization of their directory entry, so
+the credential must be connected with the account that chats. On dev a person may have a B2C and a
+B2B account: a credential connected with the B2B one subscribes without error and receives nothing,
+as the side service there only knows the B2C accounts.
 
 ## Twake Project
 
