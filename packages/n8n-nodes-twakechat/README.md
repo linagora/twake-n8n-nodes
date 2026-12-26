@@ -83,8 +83,14 @@ token of that device.
 
    Without the client in `audiences`, Synapse answers `Invalid claim 'aud'`.
 
-3. In the credential, fill in the homeserver URL, the SSO URL, the client ID and secret, and click
-   **Connect**.
+3. In the credential, fill in the SSO URL, the client ID and secret, and click **Connect**.
+
+The **Homeserver URL** is optional. Left empty, the credential finds the homeserver of the person:
+it asks their Twake Workplace instance for the domain of their organization, or takes the domain of
+the SSO when the person has no organization and their instance is under it, and reads the Matrix
+well-known of `matrix.<domain>`. It only logs in to an `https` host of that domain. This uses the same token exchange as the Twake Drive node, so the n8n app must be
+installed on the instance and the SSO client mapped to it, and the id_token must carry
+`workplaceFqdn`. A filled Homeserver URL is used as it is, for every person of the credential.
 
 The trigger also needs the **Webhook Gateway URL** of the credential. It calls the gateway with an
 access token it refreshes at the SSO, which must list the gateway in the audiences of the n8n client.

@@ -6,7 +6,7 @@
 	"scripts": {
 		"build": "npm run build --workspaces",
 		"lint": "npm run lint --workspaces",
-		"test": "node --test test/*.test.ts",
+		"test": "node --import ./test/resolve-ts.mjs --test test/*.test.ts",
 		"n8n": "scripts/n8n-dev.sh",
 		"release": "multi-semantic-release --deps.bump=ignore",
 		"release:dry": "multi-semantic-release --deps.bump=ignore --dry-run"

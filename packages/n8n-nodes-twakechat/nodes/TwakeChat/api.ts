@@ -1,6 +1,7 @@
 import type { IExecuteFunctions, IWebhookFunctions } from 'n8n-workflow';
 
-import { retryWithNewLogin } from '../../credentials/matrixToken';
+import { homeserverUrlOf, retryWithNewLogin } from '../../credentials/matrixToken';
+import { stackAccess } from '../../credentials/stackAccess';
 import type { Request } from './messages';
 
 export const CREDENTIAL_TYPE = 'twakeChatOAuth2Api';
@@ -10,7 +11,7 @@ export async function homeserverOf(
 	context: IExecuteFunctions | IWebhookFunctions,
 ): Promise<Request> {
 	const credentials = await context.getCredentials(CREDENTIAL_TYPE);
-	const baseUrl = `${String(credentials.apiUrl).replace(/\/+$/, '')}/_matrix`;
+	const baseUrl = `${await homeserverUrlOf(context, credentials, stackAccess)}/_matrix`;
 	const request: Request = async (options) =>
 		await context.helpers.httpRequestWithAuthentication.call(
 			context,

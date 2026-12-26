@@ -49,6 +49,14 @@ test('refreshes at the SSO, then exchanges the id_token at the instance', async 
 	assert.deepEqual(calls[1].body, { id_token: 'id', exchange_type: 'app' });
 });
 
+test('exchanges an id_token the caller has just refreshed, without refreshing again', async () => {
+	const { calls, helper } = makeHelper([stackToken]);
+	await exchangeForStackToken.call(helper as never, credentials, 'fresh');
+
+	assert.equal(calls.length, 1);
+	assert.deepEqual(calls[0].body, { id_token: 'fresh', exchange_type: 'app' });
+});
+
 test('reuses the stack token without calling anything', async () => {
 	const { calls, helper } = makeHelper([{ id_token: 'id' }, stackToken]);
 	await exchangeForStackToken.call(helper as never, credentials);
@@ -117,6 +125,7 @@ test('the cozy-stack packages ship the same exchange', () => {
 	const read = (name: string) =>
 		readFileSync(`packages/n8n-nodes-${name}/credentials/stackToken.ts`, 'utf8');
 	assert.equal(read('twakedrive'), read('twakeaccount'));
+	assert.equal(read('twakedrive'), read('twakechat'));
 });
 
 const idToken = (claims: object) =>
