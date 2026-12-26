@@ -63,11 +63,13 @@ export function instanceUrlOf(
 
 /**
  * Swaps the SSO tokens n8n holds for a Twake stack token, for each request.
- * n8n doesn't save what this returns, so it has to work from the stored refresh token.
+ * n8n doesn't save what this returns, so it has to work from the stored refresh token, unless the
+ * caller has just refreshed it and gives the fresh id_token.
  */
 export async function exchangeForStackToken(
 	this: IHttpRequestHelper,
 	credentials: ICredentialDataDecryptedObject,
+	freshIdToken?: string,
 ): Promise<IDataObject> {
 	const tokenData = credentials.oauthTokenData as SsoTokenData | undefined;
 	const refreshToken = tokenData?.refresh_token;
@@ -81,25 +83,27 @@ export async function exchangeForStackToken(
 	}
 
 	// The stack rejects an expired id_token, and refreshing is the only way to get a new one.
-	let refreshed: { id_token?: string };
-	try {
-		refreshed = (await this.helpers.httpRequest({
-			method: 'POST',
-			url: credentials.accessTokenUrl as string,
-			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-			body: new URLSearchParams({
-				grant_type: 'refresh_token',
-				refresh_token: refreshToken,
-				client_id: credentials.clientId as string,
-				client_secret: credentials.clientSecret as string,
-			}).toString(),
-			json: true,
-		})) as { id_token?: string };
-	} catch (error: unknown) {
-		throw refusal(
-			'The SSO refused to refresh this credential, it may be revoked. Connect it again',
-			error,
-		);
+	let refreshed: { id_token?: string } = { id_token: freshIdToken };
+	if (!freshIdToken) {
+		try {
+			refreshed = (await this.helpers.httpRequest({
+				method: 'POST',
+				url: credentials.accessTokenUrl as string,
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: new URLSearchParams({
+					grant_type: 'refresh_token',
+					refresh_token: refreshToken,
+					client_id: credentials.clientId as string,
+					client_secret: credentials.clientSecret as string,
+				}).toString(),
+				json: true,
+			})) as { id_token?: string };
+		} catch (error: unknown) {
+			throw refusal(
+				'The SSO refused to refresh this credential, it may be revoked. Connect it again',
+				error,
+			);
+		}
 	}
 	if (!refreshed.id_token) {
 		throw new Error('The SSO did not return an id_token when refreshing this credential');
