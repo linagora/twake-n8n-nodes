@@ -220,11 +220,12 @@ organization gets the homeserver of the domain of the SSO, when their instance i
 credential only sends the id_token to an `https` host of the domain it found. The admin no longer
 presets `apiUrl` for Chat (D14). See [AUTHENTICATION.md](AUTHENTICATION.md#login-to-matrix).
 
-The Chat node keeps the JWT login of D17 until D24 is settled.
+The Chat node keeps the JWT login of D17 on every homeserver (D24).
 
-## D24. Login on the homeservers of the organizations (open, 2026-12-26)
+## D24. Login on the homeservers of the organizations (decided, 2026-12-26)
 
-The homeservers of the organizations do not offer a login n8n can use yet, so with D23 a person of
-an organization gets the right homeserver and the login there fails. The choice is open and awaited
-from Crash-- (CTO): a JWT login on those homeservers with a check of the organization of the person,
-or a token exchange that gives n8n a Matrix token.
+Decided by Crash-- (CTO). The homeservers of the organizations get the JWT login of D17, with an
+organization check: a homeserver only accepts an id_token whose organization is its own and whose
+address is on its domain. n8n gets no token exchange for Matrix. The node does not change; until
+that login is deployed, a person of an organization gets the right homeserver (D23) and the login
+there fails.

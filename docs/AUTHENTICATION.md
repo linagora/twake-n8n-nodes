@@ -83,7 +83,7 @@ as the side service there only knows the B2C accounts.
 Each organization has its own homeserver, at `matrix.<domain of the organization>`. With the
 Homeserver URL left empty, the credential finds it for each person (D23). The homeservers of the
 organizations do not accept the JWT login yet, so a person of an organization cannot log in to Chat
-from n8n until that login exists (D24). The discovery is not tested on dev yet. cozy-stack lets any
+from n8n until it is deployed there, with its organization check (D24). The discovery is not tested on dev yet. cozy-stack lets any
 app token read the settings of the instance, and the manifest of the n8n app grants
 `io.cozy.settings`.
 
