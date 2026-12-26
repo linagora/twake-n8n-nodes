@@ -206,3 +206,25 @@ the `m.mentions` of the message. Another client may encrypt its direct conversat
 A message of a direct conversation and a message of another room will share one event type, told
 apart by the `kind` of the room in the delivery. The node ignores the rooms that are not direct until
 it has an event for them.
+
+## D23. Twake Chat finds the homeserver of each person (decided, 2026-12-26; adds to D17)
+
+Decided by Crash-- (CTO). Each organization has its own homeserver, at
+`matrix.<domain of the organization>`, and the people with no organization share one. A credential with one fixed homeserver can only serve one of them,
+and an n8n instance shared by several organizations cannot preset it.
+
+The **Homeserver URL** of the Chat credential becomes optional, and a filled one still wins. Left
+empty, the credential asks the person's instance for the domain of their organization, with the
+stack token exchange of D7, and reads the Matrix well-known of `matrix.<domain>`. A person with no
+organization gets the homeserver of the domain of the SSO, when their instance is under it. The
+credential only sends the id_token to an `https` host of the domain it found. The admin no longer
+presets `apiUrl` for Chat (D14). See [AUTHENTICATION.md](AUTHENTICATION.md#login-to-matrix).
+
+The Chat node keeps the JWT login of D17 until D24 is settled.
+
+## D24. Login on the homeservers of the organizations (open, 2026-12-26)
+
+The homeservers of the organizations do not offer a login n8n can use yet, so with D23 a person of
+an organization gets the right homeserver and the login there fails. The choice is open and awaited
+from Crash-- (CTO): a JWT login on those homeservers with a check of the organization of the person,
+or a token exchange that gives n8n a Matrix token.

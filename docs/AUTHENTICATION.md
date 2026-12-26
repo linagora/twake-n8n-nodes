@@ -1,6 +1,6 @@
 # Authentication
 
-Current state of authentication in this repository, as of 2026-12-10. The choices behind it are in [DECISION.md](DECISION.md).
+Current state of authentication in this repository, as of 2026-12-26. The choices behind it are in [DECISION.md](DECISION.md).
 
 Measurements come from the dev environment on 2026-11-09, with n8n 2.46.6. Client secrets and tokens
 never go in this file.
@@ -80,6 +80,13 @@ the credential must be connected with the account that chats. On dev a person ma
 B2B account: a credential connected with the B2B one subscribes without error and receives nothing,
 as the side service there only knows the B2C accounts.
 
+Each organization has its own homeserver, at `matrix.<domain of the organization>`. With the
+Homeserver URL left empty, the credential finds it for each person (D23). The homeservers of the
+organizations do not accept the JWT login yet, so a person of an organization cannot log in to Chat
+from n8n until that login exists (D24). The discovery is not tested on dev yet. cozy-stack lets any
+app token read the settings of the instance, and the manifest of the n8n app grants
+`io.cozy.settings`.
+
 ## Twake Project
 
 Twake Project calls its backend directly with the SSO access token (D8), which must carry the
@@ -120,9 +127,11 @@ so the user only clicks **Connect**.
    database, so they survive restarts and reach every worker.
 2. `POST` to that endpoint, with the token, a JSON object with one entry per credential type, such as
    `twakeDriveOAuth2Api`: `clientId`, `clientSecret` and `ssoUrl`, plus `apiUrl` for Calendar,
-   Chat (the homeserver), Contacts, Mail and Project, and `gatewayUrl` for Calendar, Chat, Contacts,
+   Contacts, Mail and Project, and `gatewayUrl` for Calendar, Chat, Contacts,
    Drive, Mail and Project (the Twake webhook gateway, which their triggers need). Never an entry for
    the parent `oAuth2Api`, which would apply to every OAuth2 credential of the instance.
+   Leave the `apiUrl` of Chat out: a preset homeserver would serve every person of the n8n instance,
+   whatever their organization (D23).
 
 An overwrite only fills empty fields, so existing credentials keep their values. Tested on dev on
 2026-11-10 with n8n 2.46.6: Calendar and Drive connected and ran with only **Connect**. The
@@ -150,12 +159,32 @@ Synapse refuses the SSO access token, and accepts an id_token at
 lists the client in `audiences`. The credential runs `loginToMatrix` as its `preAuthentication`:
 
 1. Look in a cache keyed by the refresh token, for one hour and per n8n process.
-2. Refresh at the SSO to get a fresh `id_token`, as Synapse refuses an expired one.
-3. Log in with it on the device `N8N`. Reusing the device ID replaces the token of that device, so
+2. Refresh at the SSO to get a fresh `id_token`, as Synapse refuses an expired one. The `id_token`
+   is kept five minutes, so finding the homeserver and logging in share one refresh.
+3. Find the homeserver: the URL filled in the credential or, when it is empty, the homeserver of the
+   person (see below).
+4. Log in with it on the device `N8N`. Reusing the device ID replaces the token of that device, so
    logins do not pile up devices.
-4. Use the returned Matrix token for the request. n8n does not save it, and the node sets
+5. Use the returned Matrix token for the request. n8n does not save it, and the node sets
    `oauth2: { skipTokenRefresh: true }`: on a 401, n8n would retry with the stored SSO access token,
    which must not reach the homeserver.
+
+To find the homeserver of a person, the credential:
+
+1. Gets a stack token for the instance in the `workplaceFqdn` claim, as in
+   [Exchange for a stack token](#exchange-for-a-stack-token), with the id_token it refreshed for the
+   login, so the SSO is refreshed once.
+2. Reads `GET <instance>/settings/instance`, whose `org_domain` is the domain of the organization of
+   the person. An instance with an `org_id` and no `org_domain` is refused. With neither, the person
+   has no organization, and the domain is the one the instance is under, such as `twake.app` for
+   `alice.twake.app`, only if it is also the domain of the SSO, such as `twake.app` for
+   `sign-up.twake.app`. Any other instance is refused.
+3. Reads the Matrix well-known at `https://matrix.<domain>/.well-known/matrix/client`, and keeps its
+   `m.homeserver` only if it is an `https` URL on that domain or one of its subdomains, with no IP
+   address, credentials or query, as the id_token is sent there next. The login does not follow
+   redirects.
+4. Keeps the homeserver for an hour, and a failure for a minute, in a cache keyed by the refresh
+   token.
 
 On a 401, the node drops the cached Matrix token and retries the request once, which logs in again.
 That covers a token revoked by logging out the `N8N` device, and two n8n processes or two credentials
@@ -176,6 +205,8 @@ last token at the homeserver.
 | Stack token cached by the node       | 1 hour                        | `stackToken.ts`        |
 | Matrix token from the JWT login      | No expiry, until replaced     | Synapse                |
 | Matrix token cached by the node      | 1 hour                        | `matrixToken.ts`       |
+| Homeserver found by the node         | 1 hour                        | `matrixToken.ts`       |
+| id_token kept by the Chat node       | 5 minutes                     | `matrixToken.ts`       |
 
 ## Scope of the tokens
 
