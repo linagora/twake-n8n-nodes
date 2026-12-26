@@ -1,6 +1,14 @@
-import type { Icon, ICredentialType, INodeProperties } from 'n8n-workflow';
+import type {
+	ICredentialDataDecryptedObject,
+	ICredentialType,
+	IDataObject,
+	IHttpRequestHelper,
+	Icon,
+	INodeProperties,
+} from 'n8n-workflow';
 
 import { loginToMatrix } from './matrixToken';
+import { stackAccess } from './stackAccess';
 
 export class TwakeChatOAuth2Api implements ICredentialType {
 	displayName = 'Twake Chat OAuth2 API';
@@ -17,7 +25,12 @@ export class TwakeChatOAuth2Api implements ICredentialType {
 		dark: 'file:../nodes/TwakeChat/icon.svg',
 	};
 
-	preAuthentication = loginToMatrix;
+	async preAuthentication(
+		this: IHttpRequestHelper,
+		credentials: ICredentialDataDecryptedObject,
+	): Promise<IDataObject> {
+		return await loginToMatrix.call(this, credentials, stackAccess);
+	}
 
 	properties: INodeProperties[] = [
 		{
@@ -25,9 +38,8 @@ export class TwakeChatOAuth2Api implements ICredentialType {
 			name: 'apiUrl',
 			type: 'string',
 			default: '',
-			required: true,
 			placeholder: 'e.g. https://matrix.twake.app',
-			hint: 'Base URL of the Matrix homeserver',
+			hint: 'Base URL of the Matrix homeserver. Leave empty to use the homeserver of your organization.',
 		},
 		{
 			displayName: 'SSO URL',
