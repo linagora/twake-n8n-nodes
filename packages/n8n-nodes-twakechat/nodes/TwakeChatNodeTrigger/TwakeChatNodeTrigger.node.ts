@@ -12,14 +12,17 @@ import {
 	type JsonObject,
 } from 'n8n-workflow';
 
+import { homeserverOfPerson } from '../../credentials/matrixToken';
+import { stackAccess } from '../../credentials/stackAccess';
 import { CREDENTIAL_TYPE, homeserverOf } from '../TwakeChat/api';
 import {
 	handleCall,
-	settingsError,
-	subscribe,
+	organizationOf,
+	subscribeChecked,
 	subscriptionExists,
 	unsubscribe,
 	type Delivery,
+	type Lookups,
 	type Request,
 	type SentBy,
 	type Settings,
@@ -104,6 +107,47 @@ function gatewayOf(context: Context): Request {
 			if (tolerated.includes(statusOf(error))) return null;
 			throw new NodeApiError(context.getNode(), error as JsonObject);
 		}
+	};
+}
+
+/** The organization the SSO names you in, as the gateway reads it from userinfo. */
+async function ssoOrganizationOf(
+	context: IHookFunctions,
+	credentials: ICredentialDataDecryptedObject,
+): Promise<string | null> {
+	const token = await ssoAccessToken(context, credentials);
+	try {
+		return organizationOf(
+			(await context.helpers.httpRequest({
+				method: 'GET',
+				url: String(credentials.accessTokenUrl).replace(/\/token\/?$/, '/userinfo'),
+				headers: { Authorization: `Bearer ${token}` },
+				json: true,
+			})) as { org_id?: unknown } | null,
+		);
+	} catch (error) {
+		throw new NodeApiError(context.getNode(), error as JsonObject, {
+			message: 'The SSO refused to tell who this credential is',
+		});
+	}
+}
+
+async function lookupsOf(context: IHookFunctions): Promise<Lookups> {
+	const credentials = await context.getCredentials(CREDENTIAL_TYPE);
+	return {
+		ssoOrganization: async () => await ssoOrganizationOf(context, credentials),
+		homeserver: async () => await homeserverOfPerson(context, credentials, stackAccess),
+		wellKnown: async (homeserverUrl) => {
+			try {
+				return (await context.helpers.httpRequest({
+					method: 'GET',
+					url: `${new URL(homeserverUrl).origin}/.well-known/matrix/client`,
+					json: true,
+				})) as IDataObject;
+			} catch {
+				return null;
+			}
+		},
 	};
 }
 
@@ -208,11 +252,17 @@ export class TwakeChatNodeTrigger implements INodeType {
 			},
 
 			async create(this: IHookFunctions): Promise<boolean> {
-				const settings = settingsOf(this);
-				const error = settingsError(settings);
-				if (error) throw new NodeOperationError(this.getNode(), error);
-				const webhookUrl = this.getNodeWebhookUrl('default') ?? '';
-				await subscribe(stateOf(this), gatewayOf(this), webhookUrl, settings);
+				try {
+					await subscribeChecked(
+						stateOf(this),
+						gatewayOf(this),
+						this.getNodeWebhookUrl('default') ?? '',
+						settingsOf(this),
+						await lookupsOf(this),
+					);
+				} catch (error) {
+					throw new NodeOperationError(this.getNode(), error as Error);
+				}
 				return true;
 			},
 

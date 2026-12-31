@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import type { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
 
+import type { Homeserver } from '../../credentials/matrixToken';
+
 // What the trigger decides, apart from n8n, so that tests can call it with plain functions.
 
 /** The gateway signs a delivery at most this long before the call reaches n8n. */
@@ -60,6 +62,77 @@ export type Request = (
 export function settingsError(settings: Settings): string | null {
 	if (settings.events.length === 0) return 'Choose at least one event';
 	return null;
+}
+
+/** The key of the client well-known by which a homeserver says it publishes its messages. */
+export const ACTIVITY_WELL_KNOWN_KEY = 'com.twake.chat.activity';
+
+/** What the trigger knows of the person before subscribing. */
+export interface Person {
+	/** The `org_id` the SSO gives the gateway, null for a person without an organization. */
+	ssoOrganization: string | null;
+	/** Whether the homeserver found is the one of their organization, null when unknown. */
+	homeserverOfOrganization: boolean | null;
+}
+
+/**
+ * Why a subscription would receive nothing, or null. Only the homeserver of an organization must
+ * say it publishes its messages: the shared homeserver of the people without one does without.
+ */
+export async function activityError(
+	person: Person,
+	wellKnown: () => Promise<IDataObject | null>,
+): Promise<string | null> {
+	if (person.ssoOrganization === null) {
+		return person.homeserverOfOrganization === true
+			? 'Your SSO account names no organization while your Twake Workplace is in one: connect this credential with the account of your organization'
+			: null;
+	}
+	const announced = (await wellKnown())?.[ACTIVITY_WELL_KNOWN_KEY] as IDataObject | undefined;
+	return announced?.enabled === true
+		? null
+		: 'The Twake Chat of your organization does not publish its messages yet, so this trigger would receive nothing: ask your admin';
+}
+
+/** The organization of a userinfo answer, as the gateway reads it: its `org_id`, null without one. */
+export function organizationOf(userinfo: { org_id?: unknown } | null): string | null {
+	return typeof userinfo?.org_id === 'string' && userinfo.org_id ? userinfo.org_id : null;
+}
+
+/** What the trigger asks before subscribing. */
+export interface Lookups {
+	/** The `org_id` the SSO gives the gateway, null for a person without an organization. */
+	ssoOrganization: () => Promise<string | null>;
+	homeserver: () => Promise<Homeserver>;
+	/** The client well-known of the homeserver at this URL, null when it has none. */
+	wellKnown: (homeserverUrl: string) => Promise<IDataObject | null>;
+}
+
+/** Subscribes, unless the subscription would receive nothing: then throws why, subscribing nothing. */
+export async function subscribeChecked(
+	state: State,
+	gateway: Request,
+	webhookUrl: string,
+	settings: Settings,
+	lookups: Lookups,
+): Promise<void> {
+	const error = settingsError(settings) ?? (await subscriptionError(lookups));
+	if (error) throw new Error(error);
+	await subscribe(state, gateway, webhookUrl, settings);
+}
+
+async function subscriptionError(lookups: Lookups): Promise<string | null> {
+	const ssoOrganization = await lookups.ssoOrganization();
+	// The gateway needs no homeserver: for a person without an organization, one not found is left
+	// to the runs; for one of an organization, the reason it was not found is the answer
+	const homeserver =
+		ssoOrganization === null
+			? await lookups.homeserver().catch(() => null)
+			: await lookups.homeserver();
+	return await activityError(
+		{ ssoOrganization, homeserverOfOrganization: homeserver?.organization ?? null },
+		async () => (homeserver ? await lookups.wellKnown(homeserver.url) : null),
+	);
 }
 
 const subscriptionUrl = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;

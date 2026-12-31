@@ -229,3 +229,16 @@ organization check: a homeserver only accepts an id_token whose organization is 
 address is on its domain. n8n gets no token exchange for Matrix. The node does not change; until
 that login is deployed, a person of an organization gets the right homeserver (D23) and the login
 there fails.
+
+## D25. A homeserver says it publishes its messages (agent, to be confirmed by Crash-- (CTO), 2026-12-31)
+
+The client well-known of a homeserver whose side service publishes its messages carries
+`"com.twake.chat.activity": { "enabled": true }`. The control plane sets it on the homeserver of
+each organization. Before subscribing, the Chat trigger refuses with a clear error:
+
+- a person of an organization whose homeserver does not carry it;
+- a person of an organization whose homeserver is not found, with the reason it is not;
+- an SSO account without an organization whose Twake Workplace is in one.
+
+A person without an organization subscribes as before: the shared homeserver does not need the
+key, so the node can ship before it.

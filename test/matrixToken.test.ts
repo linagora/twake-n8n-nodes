@@ -5,6 +5,7 @@ import type { IHttpRequestOptions } from 'n8n-workflow';
 
 import {
 	clearMatrixTokenCache,
+	homeserverOfPerson,
 	homeserverUrlOf,
 	loginToMatrix,
 	retryWithNewLogin,
@@ -175,6 +176,26 @@ test('a person with no organization gets the homeserver of the domain of the SSO
 	const signUp = { ...signedIn, accessTokenUrl: 'https://sign-up.sso.test/oauth2/token' };
 	assert.equal(await homeserverOf(helper, signUp), 'https://matrix.sso.test');
 	assert.equal(calls[2].url, 'https://matrix.sso.test/.well-known/matrix/client');
+});
+
+test('tells whether the homeserver found is the one of the organization', async () => {
+	const signUp = { ...signedIn, accessTokenUrl: 'https://sign-up.sso.test/oauth2/token' };
+	const of = async (answers: object[], filled: object = signUp) =>
+		await homeserverOfPerson(makeHelper(answers).helper as never, filled as never, stackAccess);
+
+	assert.deepEqual(
+		await of([{ id_token: 'fresh' }, acme, wellKnown('https://matrix.acme.example.com')]),
+		{ url: 'https://matrix.acme.example.com', organization: true },
+	);
+	clearMatrixTokenCache();
+	assert.deepEqual(
+		await of([{ id_token: 'fresh' }, instance(), wellKnown('https://matrix.sso.test')]),
+		{
+			url: 'https://matrix.sso.test',
+			organization: false,
+		},
+	);
+	assert.deepEqual(await of([], credentials), { url: 'https://matrix.test', organization: null });
 });
 
 test('refuses an instance that is neither in an organization nor under the domain of the SSO', async () => {
