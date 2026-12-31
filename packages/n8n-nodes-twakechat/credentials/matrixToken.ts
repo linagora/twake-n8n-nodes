@@ -22,7 +22,14 @@ const FAILURE_DURATION_MS = 60 * 1000;
 // Per-process caches keyed by refresh token, so each queue worker logs in on its own.
 const cache = new Map<string, { accessToken: string; expiresAt: number }>();
 const idTokens = new Map<string, { idToken: string; expiresAt: number }>();
-const homeservers = new Map<string, { url?: string; failure?: Error; expiresAt: number }>();
+const homeservers = new Map<string, { found?: Homeserver; failure?: Error; expiresAt: number }>();
+
+/** The homeserver of the person, and whether it is the one of their organization. */
+export interface Homeserver {
+	url: string;
+	/** Null when the URL is filled in the credential. */
+	organization: boolean | null;
+}
 
 // Synapse serves the homeserver of a Twake domain at matrix.<domain>.
 const DOMAIN =
@@ -110,7 +117,7 @@ async function homeserverDomainOf(
 	credentials: ICredentialDataDecryptedObject,
 	stackAccess: StackAccess,
 	idToken: string,
-): Promise<string> {
+): Promise<{ domain: string; organization: boolean }> {
 	const { instanceUrl, token } = await stackAccess(helper, credentials, idToken);
 	let settings: { data?: { attributes?: { org_domain?: unknown; org_id?: unknown } } };
 	try {
@@ -126,7 +133,7 @@ async function homeserverDomainOf(
 
 	const { org_domain: orgDomain, org_id: orgId } = settings?.data?.attributes ?? {};
 	if (typeof orgDomain === 'string' && orgDomain.trim()) {
-		return orgDomain.trim().toLowerCase();
+		return { domain: orgDomain.trim().toLowerCase(), organization: true };
 	}
 	if (typeof orgId === 'string' && orgId.trim()) {
 		throw new Error(
@@ -139,7 +146,7 @@ async function homeserverDomainOf(
 	if (!domain || domain !== ssoDomain) {
 		throw new Error('Your instance is not under the domain of the SSO, fill in the homeserver URL');
 	}
-	return domain;
+	return { domain, organization: false };
 }
 
 /**
@@ -171,9 +178,14 @@ async function findHomeserver(
 	credentials: ICredentialDataDecryptedObject,
 	stackAccess: StackAccess,
 	refreshToken: string,
-): Promise<string> {
+): Promise<Homeserver> {
 	const idToken = await freshIdToken(helper, credentials, refreshToken);
-	const domain = await homeserverDomainOf(helper, credentials, stackAccess, idToken);
+	const { domain, organization } = await homeserverDomainOf(
+		helper,
+		credentials,
+		stackAccess,
+		idToken,
+	);
 	if (!DOMAIN.test(domain)) {
 		throw new Error('Could not find the domain of your homeserver, fill in the homeserver URL');
 	}
@@ -194,7 +206,7 @@ async function findHomeserver(
 	if (!homeserver) {
 		throw new Error(`Could not find the homeserver of ${domain}, fill in the homeserver URL`);
 	}
-	return homeserver;
+	return { url: homeserver, organization };
 }
 
 /**
@@ -207,22 +219,32 @@ export async function homeserverUrlOf(
 	credentials: ICredentialDataDecryptedObject,
 	stackAccess: StackAccess,
 ): Promise<string> {
+	return (await homeserverOfPerson(helper, credentials, stackAccess)).url;
+}
+
+/** As homeserverUrlOf, with whether the homeserver found is the one of the person's organization. */
+export async function homeserverOfPerson(
+	this: void,
+	helper: IHttpRequestHelper,
+	credentials: ICredentialDataDecryptedObject,
+	stackAccess: StackAccess,
+): Promise<Homeserver> {
 	const filled = String(credentials.apiUrl ?? '').trim();
 	if (filled) {
-		return filled.replace(/\/+$/, '');
+		return { url: filled.replace(/\/+$/, ''), organization: null };
 	}
 
 	const refreshToken = refreshTokenOf(credentials);
 	const cached = homeservers.get(refreshToken);
 	if (cached && cached.expiresAt > Date.now()) {
 		if (cached.failure) throw cached.failure;
-		if (cached.url) return cached.url;
+		if (cached.found) return cached.found;
 	}
 
 	try {
-		const url = await findHomeserver(helper, credentials, stackAccess, refreshToken);
-		homeservers.set(refreshToken, { url, expiresAt: Date.now() + CACHE_DURATION_MS });
-		return url;
+		const found = await findHomeserver(helper, credentials, stackAccess, refreshToken);
+		homeservers.set(refreshToken, { found, expiresAt: Date.now() + CACHE_DURATION_MS });
+		return found;
 	} catch (error: unknown) {
 		const failure = error instanceof Error ? error : new Error(String(error));
 		homeservers.set(refreshToken, { failure, expiresAt: Date.now() + FAILURE_DURATION_MS });

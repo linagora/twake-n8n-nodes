@@ -5,12 +5,16 @@ import { test } from 'node:test';
 import type { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
 
 import {
+	activityError,
 	handleCall,
+	organizationOf,
 	settingsError,
 	subscribe,
+	subscribeChecked,
 	subscriptionExists,
 	unsubscribe,
 	type Delivery,
+	type Lookups,
 	type Request,
 	type Settings,
 	type State,
@@ -231,4 +235,147 @@ test('unsubscribes, and says so when the gateway could not', async () => {
 
 	assert.equal(await unsubscribe(state, gatewayWith({}).gateway), true);
 	assert.deepEqual(state, {});
+});
+
+const announcing = { 'com.twake.chat.activity': { enabled: true } };
+
+test('subscribes a person of an organization whose homeserver says it publishes its messages', async () => {
+	const person = { ssoOrganization: 'acme', homeserverOfOrganization: true };
+
+	assert.equal(await activityError(person, async () => announcing), null);
+});
+
+test('refuses to subscribe when the homeserver of the organization publishes nothing', async () => {
+	const person = { ssoOrganization: 'acme', homeserverOfOrganization: true };
+
+	for (const wellKnown of [
+		null,
+		{ 'm.homeserver': { base_url: 'https://matrix.acme.test' } },
+		{ 'com.twake.chat.activity': { enabled: false } },
+		{ 'com.twake.chat.activity': true },
+	]) {
+		assert.match(
+			(await activityError(person, async () => wellKnown)) ?? '',
+			/does not publish its messages yet/,
+		);
+	}
+});
+
+test('refuses an SSO account without an organization on the homeserver of an organization', async () => {
+	let asked = false;
+	const error = await activityError(
+		{ ssoOrganization: null, homeserverOfOrganization: true },
+		async () => {
+			asked = true;
+			return announcing;
+		},
+	);
+
+	assert.match(error ?? '', /names no organization/);
+	assert.equal(asked, false);
+});
+
+test('subscribes a person without an organization as before, whatever their homeserver says', async () => {
+	for (const homeserverOfOrganization of [false, null]) {
+		assert.equal(
+			await activityError({ ssoOrganization: null, homeserverOfOrganization }, async () => null),
+			null,
+		);
+	}
+});
+
+const ACME = { url: 'https://matrix.acme.test', organization: true };
+
+function lookupsWith(changes: Partial<Lookups> = {}) {
+	const asked: string[] = [];
+	const lookups: Lookups = {
+		ssoOrganization: async () => 'acme',
+		homeserver: async () => ACME,
+		wellKnown: async (url) => {
+			asked.push(url);
+			return announcing;
+		},
+		...changes,
+	};
+	return { asked, lookups };
+}
+
+test('subscribes a person of an organization once its homeserver says it publishes', async () => {
+	const state: State = {};
+	const { asked, lookups } = lookupsWith();
+	const { calls, gateway } = gatewayWith({
+		'POST /subscriptions': { id: 's1', secret, owner: me },
+	});
+
+	await subscribeChecked(state, gateway, 'https://n8n.test/webhook/1', settings(), lookups);
+
+	assert.deepEqual(asked, [ACME.url]);
+	assert.equal(calls.length, 1);
+	assert.equal(state.subscriptionId, 's1');
+});
+
+test('refuses before subscribing a trigger that would receive nothing', async () => {
+	const cases: [Partial<Lookups>, Settings, RegExp][] = [
+		[{ wellKnown: async () => ({}) }, settings(), /does not publish its messages yet/],
+		[{ ssoOrganization: async () => null }, settings(), /names no organization/],
+		[{}, settings({ events: [] }), /Choose at least one event/],
+	];
+	for (const [changes, chosen, why] of cases) {
+		const state: State = {};
+		const { calls, gateway } = gatewayWith({});
+
+		await assert.rejects(
+			subscribeChecked(
+				state,
+				gateway,
+				'https://n8n.test/webhook/1',
+				chosen,
+				lookupsWith(changes).lookups,
+			),
+			why,
+		);
+		assert.deepEqual(calls, []);
+		assert.deepEqual(state, {});
+	}
+});
+
+test('tells why the homeserver of an organization was not found, instead of guessing', async () => {
+	const { calls, gateway } = gatewayWith({});
+	const { asked, lookups } = lookupsWith({
+		homeserver: async () => {
+			throw new Error('The instance refused to give its settings, fill in the homeserver URL');
+		},
+	});
+
+	await assert.rejects(
+		subscribeChecked({}, gateway, 'https://n8n.test/webhook/1', settings(), lookups),
+		/The instance refused to give its settings/,
+	);
+	assert.deepEqual(asked, []);
+	assert.deepEqual(calls, []);
+});
+
+test('subscribes a person without an organization whose homeserver is not found, as before', async () => {
+	const { calls, gateway } = gatewayWith({
+		'POST /subscriptions': { id: 's1', secret, owner: me },
+	});
+	const { lookups } = lookupsWith({
+		ssoOrganization: async () => null,
+		homeserver: async () => {
+			throw new Error(
+				'Your instance is not under the domain of the SSO, fill in the homeserver URL',
+			);
+		},
+	});
+
+	await subscribeChecked({}, gateway, 'https://n8n.test/webhook/1', settings(), lookups);
+
+	assert.equal(calls.length, 1);
+});
+
+test('reads the organization the SSO gives the gateway from userinfo', () => {
+	assert.equal(organizationOf({ sub: 'alice@acme.test', org_id: 'acme' }), 'acme');
+	for (const userinfo of [{ sub: 'alice' }, { org_id: '' }, { org_id: 42 }, null]) {
+		assert.equal(organizationOf(userinfo), null);
+	}
 });

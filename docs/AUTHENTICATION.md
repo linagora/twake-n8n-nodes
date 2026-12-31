@@ -76,9 +76,15 @@ listening for a test event subscribes, a direct message sent by the person start
 reads the message. A mention and a message received from someone else are not tested yet.
 
 The events of Twake Chat name people by the uuid and the organization of their directory entry, so
-the credential must be connected with the account that chats. On dev a person may have a B2C and a
-B2B account: a credential connected with the B2B one subscribes without error and receives nothing,
-as the side service there only knows the B2C accounts.
+the credential must be connected with the account that chats. Each homeserver has its own side
+service, which tells the people of its organization only, and the people without one on the shared
+homeserver. The homeserver of an organization says in its client well-known that it publishes its
+messages (D25). Before subscribing, the trigger reads the `org_id` the SSO gives the gateway:
+
+- for a person of an organization, it refuses to subscribe when their homeserver does not say so;
+- for a person without one, it refuses when their Twake Workplace is in an organization, as the
+  account would be the wrong one;
+- otherwise it subscribes as before.
 
 Each organization has its own homeserver, at `matrix.<domain of the organization>`. With the
 Homeserver URL left empty, the credential finds it for each person (D23). The homeservers of the

@@ -50,7 +50,12 @@ Twake does not know them, such as a bot), `data.object` (the `id` of the Matrix 
 `data.container` (the `id` of the room, and its `kind`: `direct` or `room`).
 
 Twake Chat publishes these events only where its side service receives the events of the homeserver,
-and for the messages in the clear sent from your homeserver:
+and for the messages in the clear sent from your homeserver. For a person of an organization, the
+node refuses to subscribe when the homeserver of the organization does not say in its well-known
+that it publishes them, or when the account of the credential is not in the organization of your
+Twake Workplace. When their homeserver cannot be found, the node says why instead of subscribing.
+With a filled Homeserver URL, it reads the well-known at the origin of that URL: an address inside
+the cluster serves none, so leave the Homeserver URL of the trigger's credential empty.
 
 - An encrypted message, an edit and a message sent from another homeserver start nothing.
 - A direct conversation is a room of two people that one of them holds as direct, as Twake Chat
